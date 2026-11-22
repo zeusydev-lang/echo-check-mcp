@@ -1,6 +1,7 @@
 """Tests for the `dupcheck` command."""
 
 import csv
+import io
 import json
 from pathlib import Path
 
@@ -66,6 +67,47 @@ def test_out_csv_is_masked(tmp_path: Path) -> None:
         if line.startswith("6"):
             account = line[12:29].strip()
             assert account not in output
+
+
+def read_csv(text: str) -> list[dict[str, str]]:
+    return list(csv.DictReader(io.StringIO(text, newline="")))
+
+
+def test_format_csv_without_out_goes_to_stdout(capsys: pytest.CaptureFixture[str]) -> None:
+    exit_code = main([SAMPLE, "--config", NACHA_CONFIG, "--format", "csv"])
+
+    printed = capsys.readouterr().out
+    assert exit_code == EXIT_OK
+    assert "\r" not in printed  # no doubled line endings on Windows
+    rows = read_csv(printed)
+    assert len(rows) == 28  # 2 + 4 + 20 + 2 lines in groups, as in summary_text
+    assert "Checked" not in printed  # no screen summary mixed into the CSV
+
+
+def test_format_wins_over_the_out_extension(tmp_path: Path) -> None:
+    as_json = tmp_path / "results.csv"
+    as_csv = tmp_path / "results.json"
+
+    main([SAMPLE, "--config", NACHA_CONFIG, "--out", str(as_json), "--format", "json"])
+    main([SAMPLE, "--config", NACHA_CONFIG, "--out", str(as_csv), "--format", "csv"])
+
+    assert json.loads(as_json.read_text(encoding="utf-8"))["config"] == "nacha_entry"
+    assert as_csv.read_text(encoding="utf-8").startswith("rule,group,line")
+
+
+def test_unknown_format_exits_with_2() -> None:
+    with pytest.raises(SystemExit) as caught:
+        main([SAMPLE, "--config", NACHA_CONFIG, "--format", "xml"])
+    assert caught.value.code == EXIT_INPUT_ERROR
+
+
+def test_unmasked_csv_shows_full_account_numbers(capsys: pytest.CaptureFixture[str]) -> None:
+    main([SAMPLE, "--config", NACHA_CONFIG, "--format", "csv", "--unmasked"])
+
+    rows = read_csv(capsys.readouterr().out)
+    accounts = {row["account"] for row in rows if row["account"]}
+    assert accounts
+    assert not any("*" in account for account in accounts)
 
 
 def test_unmasked_flag(capsys: pytest.CaptureFixture[str]) -> None:

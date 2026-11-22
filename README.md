@@ -34,9 +34,10 @@ Checked 36 records out of 50 lines in data\sample.ach (config nacha_entry), 0 ba
 ```
 
 `data/results.json` has every duplicate group with line numbers and masked
-values, plus a per-batch breakdown. Use `--out data/results.csv` instead to get
-a spreadsheet with one row per duplicate line (still masked; cells that would
-start a formula get a leading `'`). Make more test files with the generator:
+values, plus a per-batch breakdown. Use `--out data/results.csv` (or
+`--format csv`, which always wins over the extension) to get a spreadsheet with
+one row per duplicate line (still masked; cells that would start a formula get
+a leading `'`). Make more test files with the generator:
 
 ```powershell
 uv run python generator/generate_nacha.py --out data/big --seed 7 --batches 10 --entries 500

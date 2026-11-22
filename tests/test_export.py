@@ -93,6 +93,17 @@ def test_write_csv_guards_key_values_and_rule_names() -> None:
     assert rows[0]["name"] == "'=HYPERLINK(1)"
 
 
+def test_rule_without_duplicates_adds_no_rows() -> None:
+    result = make_result(
+        rule("exact_line"),
+        rule("trace_number", Group(key={"trace": "091000019"}, lines=[30, 31])),
+    )
+
+    rows = read_back(result)
+
+    assert [row["rule"] for row in rows] == ["trace_number", "trace_number"]
+
+
 def test_no_duplicates_gives_just_the_header() -> None:
     stream = io.StringIO(newline="")
     write_csv(make_result(rule("exact_line")), stream)
