@@ -109,7 +109,7 @@ async def test_lists_the_tools() -> None:
         tools = await client.list_tools()
 
     assert sorted(tool.name for tool in tools.tools) == [
-        "check_duplicates", "describe_layout", "list_configs", "summarize_results",
+        "check_and_summarize", "check_duplicates", "describe_layout", "list_configs",
     ]
 
 

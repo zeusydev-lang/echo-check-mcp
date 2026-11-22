@@ -45,8 +45,8 @@ server = MCPServer(
     instructions=(
         "Finds duplicate records in fixed-width files such as NACHA (ACH) files. "
         "Call list_configs to see the layouts, describe_layout to see fields and "
-        "rules, then check_duplicates on a file. summarize_results adds a short "
-        "written summary. Sensitive values are masked."
+        "rules, then check_duplicates on a file for line-level groups, or "
+        "check_and_summarize for a short written overview (not both). Sensitive values are masked."
     ),
 )
 
@@ -211,10 +211,13 @@ def check_duplicates(
     config_name: str,
     max_groups: Annotated[int, Field(ge=1, le=MAX_GROUPS_LIMIT)] = DEFAULT_MAX_GROUPS,
 ) -> CappedResult:
-    """Find duplicate records in a fixed-width file.
+    """Find duplicate records in a fixed-width file and return structured results.
 
-    Returns counts for every rule, plus up to `max_groups` example groups per
-    rule (line numbers and masked keys). `truncated` says when more exist.
+    Use this when you need the actual duplicate groups: line numbers, masked
+    keys, counts per rule. Use check_and_summarize instead when the user wants
+    a plain-English overview. Do not call both for the same question.
+    Read-only; sensitive values are masked. Up to `max_groups` groups per rule;
+    `truncated` is true when more exist.
     """
     path = resolve_allowed_file(file_path, allowed_dirs())
     config = load_named_config(config_name)
@@ -223,11 +226,15 @@ def check_duplicates(
 
 
 @server.tool()
-def summarize_results(file_path: str, config_name: str) -> SummaryResult:
-    """Check a file for duplicates, then get a short written summary from Claude.
+def check_and_summarize(file_path: str, config_name: str) -> SummaryResult:
+    """Run a fresh duplicate check on a file and return a short written summary.
 
-    Claude only sees counts, the batch breakdown and masked samples.
-    Needs ANTHROPIC_API_KEY in the server's environment.
+    Use this when the user wants an overview (what happened, likely cause,
+    next step) rather than line-level detail. It does NOT read earlier results;
+    it re-checks the file itself, so there is no need to call check_duplicates
+    first. Use check_duplicates when you need specific lines or groups.
+    Claude sees only counts, the batch breakdown and masked samples.
+    Needs ANTHROPIC_API_KEY; makes one paid LLM call.
     """
     path = resolve_allowed_file(file_path, allowed_dirs())
     config = load_named_config(config_name)

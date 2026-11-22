@@ -1,4 +1,4 @@
-# Claude Code prompt: echo-check-mcp
+# echo-check-mcp
 
 You are helping me build **echo-check-mcp**, a public GitHub project and the running example for a course called *Build a Config-Driven MCP Server*. The tool finds duplicate records in fixed-width files. The file layout and the duplicate rules live in a YAML config, not in code.
 
@@ -92,7 +92,7 @@ Positions are 1-based, as in the NACHA spec. `_line` means the whole raw line. M
 - Input to the LLM: counts per rule, per-batch breakdown, and masked samples (for example `****0601409`). Never raw sensitive fields.
 - The prompt forbids inventing numbers. Output is structured JSON: `headline, likely_cause, affected_batches, suggested_action`.
 - It should notice patterns such as a resent batch.
-- Available as `dupcheck ... --summary` and as an MCP tool `summarize_results`.
+- Available as `dupcheck ... --summary` and as an MCP tool `check_and_summarize`.
 - Tests mock the API and include a test proving that no unmasked sensitive value reaches the prompt.
 
 ### Phase 5: Evals (course Module 6)
@@ -110,7 +110,5 @@ Positions are 1-based, as in the NACHA spec. `_line` means the whole raw line. M
 ## Course notes
 
 After each phase, draft or update the matching `course/module-0N.md` from what we actually built. Each draft has: goal, the concept explained simply, the code walkthrough, an exercise, and a "what can go wrong" section. Keep it short and plain.
-
-Start with Phase 0. First read the existing files and tell me your plan for the phase in a few lines, then begin.
 
 Work on one phase at a time. Wait for me to say which phase to start

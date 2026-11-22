@@ -93,7 +93,7 @@ Mistakes are reported all at once, in plain sentences, for example
 
 ## MCP setup
 
-Tools: `list_configs`, `describe_layout`, `check_duplicates` and `summarize_results`.
+Tools: `list_configs`, `describe_layout`, `check_duplicates` and `check_and_summarize`.
 
 **Claude Desktop.** Open **Settings → Developer → Edit Config** and add:
 
@@ -114,7 +114,7 @@ Tools: `list_configs`, `describe_layout`, `check_duplicates` and `summarize_resu
 
 Fully quit and restart Claude Desktop, then ask *"Check data\sample.ach for
 duplicates with the nacha config."* The API key is only needed for
-`summarize_results`. In JSON, every `\` in a Windows path must be doubled.
+`check_and_summarize`. In JSON, every `\` in a Windows path must be doubled.
 
 **MCP Inspector** (for testing; needs Node.js):
 
