@@ -4,7 +4,7 @@
 
 By the end of this module, a stranger can install echo-check in two minutes,
 every push is tested automatically, this course is a website, and there's a
-`v1.0.3` release.
+`v1.0.4` release.
 
 ## The concept
 
@@ -31,7 +31,7 @@ MkDocs Material turns it into a site, and a workflow publishes it to GitHub Page
 whenever `course/` changes. The docs can't drift from the code, because they
 change in the same pull request.
 
-**Versions mean something.** `1.0.3` says "the config format and the tool
+**Versions mean something.** `1.0.4` says "the config format and the tool
 names are stable". After that, a breaking config change means `2.0.0`. A tag
 marks the exact commit, and a GitHub release adds notes for humans.
 
@@ -45,7 +45,7 @@ marks the exact commit, and a GitHub release adds notes for humans.
    `pages: write`. Every other step is read-only.
 4. **`mkdocs.yml`**: the site name, the theme, and the `nav` list of modules.
    Links to repo files such as `src/` are allowed to point outside the site.
-5. **`pyproject.toml`**: `version = "1.0.3"`, plus a `docs` dependency group, so
+5. **`pyproject.toml`**: `version = "1.0.4"`, plus a `docs` dependency group, so
    the site tools aren't installed for normal use.
 
 Try it:
@@ -58,9 +58,9 @@ uv run --group docs mkdocs build --strict
 The one-time GitHub setup: **Settings → Pages → Source: GitHub Actions**. Then:
 
 ```powershell
-git tag v1.0.3
-git push origin v1.0.3
-gh release create v1.0.3 --title "v1.0.3" --notes "Stable release."
+git tag v1.0.4
+git push origin v1.0.4
+gh release create v1.0.4 --title "v1.0.4" --notes "Stable release."
 ```
 
 ## Exercise
