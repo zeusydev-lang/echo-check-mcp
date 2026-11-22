@@ -93,10 +93,15 @@ Mistakes are reported all at once, in plain sentences, for example
   number, employee ID or name from the sample file reaches the request.
 - **Closed by default.** The MCP server only reads files under the folders in
   `ECHO_CHECK_ALLOWED_DIRS`. If the variable isn't set, every file is refused.
+  It only writes (CSV exports) into `ECHO_CHECK_OUTPUT_DIR`; if that isn't
+  set, exporting is refused.
 
 ## MCP setup
 
-Tools: `list_configs`, `describe_layout`, `check_duplicates` and `check_and_summarize`.
+Tools: `list_configs`, `describe_layout`, `check_duplicates`, `check_and_summarize`
+and `export_duplicates_csv`. The last one is the only tool that writes: it saves
+a masked CSV into `ECHO_CHECK_OUTPUT_DIR` (and refuses if that isn't set),
+picks the file name itself and never overwrites.
 
 **Claude Desktop.** Open **Settings → Developer → Edit Config** and add:
 
@@ -108,6 +113,7 @@ Tools: `list_configs`, `describe_layout`, `check_duplicates` and `check_and_summ
       "args": ["--directory", "C:\\path\\to\\echo-check-mcp", "run", "echo-check-mcp"],
       "env": {
         "ECHO_CHECK_ALLOWED_DIRS": "C:\\path\\to\\echo-check-mcp\\data",
+        "ECHO_CHECK_OUTPUT_DIR": "C:\\path\\to\\echo-check-mcp\\exports",
         "ANTHROPIC_API_KEY": "sk-ant-..."
       }
     }

@@ -37,6 +37,19 @@ groups plus `total_groups` and `truncated`, so the counts are always complete.
 **Always masked.** The MCP tools have no "unmasked" switch. The assistant
 sees `****1409`, never a full account number or name.
 
+**Writing is a bigger door.** Added later (issue #10): `export_duplicates_csv`
+saves a masked CSV for the user to open in Excel. It's the only tool that
+writes, so it gets tighter rules than reading:
+
+- It writes only to the one folder in `ECHO_CHECK_OUTPUT_DIR`. If that's not
+  set, or the folder doesn't exist, it refuses and creates nothing.
+- The tool has no path argument. The server picks the name
+  (`sample-nacha-20261122-090507.csv`), so the assistant can't aim it anywhere.
+- It never overwrites. A taken name gets `-2`, `-3`, and a write that fails
+  partway leaves no half-written file.
+- It returns the path and row count, not the CSV, because the assistant reads
+  the structured results from `check_duplicates` better than CSV text.
+
 **A note on names.** Older tutorials say `FastMCP`. In version 2 of the
 official Python SDK it's called `MCPServer`
 (`from mcp.server.mcpserver import MCPServer`). It works the same way.
@@ -103,6 +116,9 @@ nacha config."*
   `\\`. A single `\` makes the file invalid and the server silently doesn't load.
 - **Allowed folder not set.** Every check fails with a message naming
   `ECHO_CHECK_ALLOWED_DIRS`. That's on purpose: closed by default.
+- **Output folder not set.** `export_duplicates_csv` fails with a message
+  naming `ECHO_CHECK_OUTPUT_DIR`, for the same reason. Point it at a folder
+  of its own, not one with files you care about.
 - **Paths are relative to the server.** A relative path is resolved from
   the server's working folder, not yours. Use full paths.
 - **Huge results.** Without the cap, a million-line file could return

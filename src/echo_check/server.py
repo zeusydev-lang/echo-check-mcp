@@ -8,12 +8,17 @@ Environment variables:
                            by ";" on Windows and ":" elsewhere. Required:
                            when it's unset, every file is refused.
   ECHO_CHECK_CONFIG_DIR    folder with the YAML configs (default: configs/).
+  ECHO_CHECK_OUTPUT_DIR    the one folder export_duplicates_csv may write to.
+                           When it's unset, exporting is refused. Every other
+                           tool is read-only.
 
 Results are always masked. The assistant sees counts, line numbers and the
 last few characters of sensitive values, never full account numbers or names.
 """
 
 import os
+import re
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -22,7 +27,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, Field
 
-from echo_check import summary
+from echo_check import export, summary
 from echo_check.config import ConfigError, LayoutConfig, load_config
 from echo_check.engine import (
     BadLine,
@@ -36,9 +41,12 @@ from echo_check.summary import SummaryResult
 
 ALLOWED_DIRS_VAR = "ECHO_CHECK_ALLOWED_DIRS"
 CONFIG_DIR_VAR = "ECHO_CHECK_CONFIG_DIR"
+OUTPUT_DIR_VAR = "ECHO_CHECK_OUTPUT_DIR"
 DEFAULT_CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 DEFAULT_MAX_GROUPS = 20
 MAX_GROUPS_LIMIT = 100
+MAX_NAME_ATTEMPTS = 100
+MAX_STEM_LENGTH = 50
 
 server = MCPServer(
     name="echo-check",
@@ -46,7 +54,10 @@ server = MCPServer(
         "Finds duplicate records in fixed-width files such as NACHA (ACH) files. "
         "Call list_configs to see the layouts, describe_layout to see fields and "
         "rules, then check_duplicates on a file for line-level groups, or "
-        "check_and_summarize for a short written overview (not both). Sensitive values are masked."
+        "check_and_summarize for a short written overview (not both). "
+        "Only call export_duplicates_csv when the user asks for a file or "
+        "spreadsheet; it is the one tool that writes to disk. "
+        "Sensitive values are masked."
     ),
 )
 
@@ -88,6 +99,14 @@ class CappedResult(BaseModel):
     batches: BatchBreakdown | None
 
 
+class ExportResult(BaseModel):
+    """Where a CSV export was saved and what's in it."""
+
+    saved_path: str
+    row_count: int
+    groups_per_rule: dict[str, int]
+
+
 # ---------- which files may be read ----------
 
 
@@ -115,6 +134,55 @@ def resolve_allowed_file(file_path: str, dirs: list[Path]) -> Path:
     if not path.is_file():
         raise ToolError(f"{file_path}: file not found.")
     return path
+
+
+# ---------- where exports may be written ----------
+
+
+def output_dir() -> Path:
+    """The one folder exports may go to, from ECHO_CHECK_OUTPUT_DIR. It must exist."""
+    raw = os.environ.get(OUTPUT_DIR_VAR, "").strip()
+    if not raw:
+        raise ToolError(
+            f"Exporting is turned off. Set {OUTPUT_DIR_VAR} to the folder this "
+            "server may write CSV files to."
+        )
+    folder = Path(raw).expanduser().resolve()
+    if not folder.is_dir():
+        raise ToolError(f"{OUTPUT_DIR_VAR} is {raw}, but that folder doesn't exist.")
+    return folder
+
+
+def export_file_name(input_path: Path, config_name: str, now: datetime) -> str:
+    """`<input name>-<config>-<YYYYMMDD-HHMMSS>`, using only safe characters.
+
+    The server picks the name, so the assistant can't choose where to write.
+    """
+    stem = re.sub(r"[^A-Za-z0-9._-]", "_", input_path.stem)[:MAX_STEM_LENGTH] or "file"
+    return f"{stem}-{config_name}-{now:%Y%m%d-%H%M%S}"
+
+
+def save_csv(result: CheckResult, folder: Path, base_name: str) -> Path:
+    """Write the CSV to a new file in `folder`. Never overwrites a file.
+
+    Exclusive create ("x") fails if the name is taken, so a clash gets "-2",
+    "-3"... A write that fails partway leaves no half-written file behind.
+    """
+    for attempt in range(1, MAX_NAME_ATTEMPTS + 1):
+        suffix = "" if attempt == 1 else f"-{attempt}"
+        path = folder / f"{base_name}{suffix}.csv"
+        try:
+            stream = path.open("x", newline="", encoding="utf-8")
+        except FileExistsError:
+            continue
+        try:
+            with stream:
+                export.write_csv(result, stream)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        return path
+    raise ToolError(f"Couldn't find a free file name for {base_name}.csv in {folder}.")
 
 
 # ---------- which configs exist ----------
@@ -245,6 +313,28 @@ def check_and_summarize(file_path: str, config_name: str) -> SummaryResult:
         raise ToolError(str(error)) from error
     except (anthropic.AnthropicError, summary.SummaryError) as error:
         raise ToolError(f"Summary failed: {error}") from error
+
+
+@server.tool()
+def export_duplicates_csv(file_path: str, config_name: str) -> ExportResult:
+    """Check a file for duplicates and save the groups as a CSV spreadsheet.
+
+    Only use this when the user asks for a file or spreadsheet. It is the one
+    tool that writes to disk: it saves a new file in the server's output
+    folder (ECHO_CHECK_OUTPUT_DIR), picks the file name itself and never
+    overwrites anything. The CSV has one row per duplicate line, always
+    masked. Returns the saved path and row count, not the CSV contents.
+    """
+    path = resolve_allowed_file(file_path, allowed_dirs())
+    config = load_named_config(config_name)
+    folder = output_dir()
+    result = check_file(path, config, mask=True)
+    saved = save_csv(result, folder, export_file_name(path, config_name, datetime.now()))
+    return ExportResult(
+        saved_path=str(saved),
+        row_count=sum(len(group.lines) for rule in result.rules for group in rule.groups),
+        groups_per_rule=result.stats.groups_per_rule,
+    )
 
 
 def main() -> None:
