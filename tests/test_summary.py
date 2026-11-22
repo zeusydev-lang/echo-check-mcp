@@ -196,6 +196,19 @@ def test_cli_summary_with_out(
     assert json.loads(out.read_text(encoding="utf-8"))["summary"]["model"]
 
 
+def test_cli_summary_with_csv_to_stdout(
+    fake_client: FakeClient, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """stdout stays pure CSV; the headline goes to stderr."""
+    exit_code = main([str(SAMPLE), "--config", str(NACHA_CONFIG), "--summary", "--format", "csv"])
+
+    captured = capsys.readouterr()
+    assert exit_code == EXIT_OK
+    assert captured.out.startswith("rule,group,line")
+    assert "Summary" not in captured.out
+    assert "Summary: Batch 4 repeats" in captured.err
+
+
 def test_cli_summary_and_unmasked_conflict(capsys: pytest.CaptureFixture[str]) -> None:
     exit_code = main([str(SAMPLE), "--config", str(NACHA_CONFIG), "--summary", "--unmasked"])
 

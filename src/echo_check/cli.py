@@ -3,11 +3,19 @@
 Usage:
   uv run dupcheck data/sample.ach --config configs/nacha.yaml
   uv run dupcheck data/sample.ach --config configs/nacha.yaml --out results.json
+  uv run dupcheck data/sample.ach --config configs/nacha.yaml --out results.csv
+  uv run dupcheck data/sample.ach --config configs/nacha.yaml --format csv
 
   uv run dupcheck data/sample.ach --config configs/nacha.yaml --summary
 
-Without --out, the JSON result goes to stdout. With --out, it goes to the
-file and a short summary goes to stdout.
+Without --out, the result goes to stdout. With --out, it goes to the file and
+a short summary goes to stdout.
+
+The format is JSON unless --format csv is given or the --out name ends in
+.csv; --format always wins over the extension. CSV has one row per duplicate
+line, masked the same way as JSON. Bad lines, stats and the batch breakdown
+are JSON only. With --format csv and no --out, the --summary headline goes
+to stderr so stdout stays pure CSV.
 
 --summary asks Claude for a short written summary (needs ANTHROPIC_API_KEY).
 Claude only sees counts and masked samples.
@@ -19,6 +27,7 @@ Exit codes: 0 = the check ran (even if it found duplicates),
 """
 
 import argparse
+import io
 import json
 import sys
 from pathlib import Path
@@ -26,7 +35,7 @@ from typing import Any
 
 import anthropic
 
-from echo_check import summary
+from echo_check import export, summary
 from echo_check.config import ConfigError, load_config
 from echo_check.engine import CheckResult, check_file
 
@@ -43,7 +52,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("file", type=Path, help="the fixed-width file to check")
     parser.add_argument("--config", type=Path, required=True, help="the YAML layout config")
-    parser.add_argument("--out", type=Path, help="write the JSON result to this file")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        help="write the result to this file instead of the screen",
+    )
+    parser.add_argument(
+        "--format",
+        choices=["json", "csv"],
+        help="output format (default: csv if --out ends in .csv, otherwise json)",
+    )
     parser.add_argument(
         "--unmasked",
         action="store_true",
@@ -84,16 +102,43 @@ def main(argv: list[str] | None = None) -> int:
         if summary_output is not None:
             output["summary"] = summary_output
 
-    text = json.dumps(output, indent=2)
-    if args.out is None:
-        print(text)
+    output_format = choose_format(args.format, args.out)
+    if output_format == "csv":
+        buffer = io.StringIO(newline="")
+        export.write_csv(result, buffer)
+        text = buffer.getvalue()
     else:
-        args.out.write_text(text + "\n", encoding="utf-8")
+        text = json.dumps(output, indent=2) + "\n"
+    headline = output["summary"]["summary"]["headline"] if "summary" in output else None
+
+    if args.out is None:
+        if output_format == "csv":
+            # stdout is in text mode, which turns "\n" into the right line
+            # ending itself; the csv module's "\r\n" would come out doubled.
+            print(text.replace("\r\n", "\n"), end="")
+            if headline is not None:
+                # Keep stdout pure CSV, so the headline goes to stderr.
+                print(f"Summary: {headline}", file=sys.stderr)
+        else:
+            print(text, end="")
+    else:
+        newline = "" if output_format == "csv" else None
+        with args.out.open("w", newline=newline, encoding="utf-8") as stream:
+            stream.write(text)
         print(summary_text(result))
-        if "summary" in output:
-            print(f"Summary: {output['summary']['summary']['headline']}")
+        if headline is not None:
+            print(f"Summary: {headline}")
         print(f"Wrote {args.out}")
     return exit_code
+
+
+def choose_format(requested: str | None, out: Path | None) -> str:
+    """--format wins; otherwise an --out name ending in .csv means CSV, else JSON."""
+    if requested is not None:
+        return requested
+    if out is not None and out.suffix.lower() == ".csv":
+        return "csv"
+    return "json"
 
 
 def run_summary(result: CheckResult) -> tuple[dict[str, Any] | None, int]:
