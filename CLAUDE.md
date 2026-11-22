@@ -84,6 +84,7 @@ Positions are 1-based, as in the NACHA spec. `_line` means the whole raw line. M
 ### Phase 3: MCP server (course Module 4)
 - Use the official Python MCP SDK (FastMCP) over stdio.
 - Tools: `check_duplicates(file_path, config_name)`, `list_configs()`, `describe_layout(config_name)`.
+- Added later (issue #10): `export_duplicates_csv(file_path, config_name)`, the only tool that writes. It saves a masked CSV only into `ECHO_CHECK_OUTPUT_DIR` (refused when unset), picks the file name itself and never overwrites. Every other tool stays read-only.
 - Only allow files under folders listed in an `ECHO_CHECK_ALLOWED_DIRS` environment variable. Return structured results, capped in size (top N groups plus counts).
 - Show me how to test it with the MCP Inspector, and the exact `claude_desktop_config.json` entry for Windows.
 

@@ -18,5 +18,8 @@ data/*
 !data/sample.ach
 !data/sample.answers.json
 
+# CSV exports from the MCP server (ECHO_CHECK_OUTPUT_DIR)
+exports/
+
 # Built docs site
 site/
