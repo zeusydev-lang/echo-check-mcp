@@ -1,6 +1,6 @@
 [project]
 name = "echo-check-mcp"
-version = "1.0.0"
+version = "1.0.1"
 description = "Find duplicate records in fixed-width files, with the layout and rules in a YAML config. Includes an MCP server."
 readme = "README.md"
 license = "MIT"
