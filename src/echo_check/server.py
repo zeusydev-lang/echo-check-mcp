@@ -48,6 +48,39 @@ MAX_GROUPS_LIMIT = 100
 MAX_NAME_ATTEMPTS = 100
 MAX_STEM_LENGTH = 50
 
+# Parameter types with descriptions, shared so every tool describes its
+# inputs the same way. The assistant reads these in each tool's input schema.
+FilePath = Annotated[
+    str,
+    Field(
+        description=(
+            "Full path to the fixed-width file to check, such as an .ach file. "
+            f"It must be inside one of the folders in {ALLOWED_DIRS_VAR}."
+        )
+    ),
+]
+ConfigName = Annotated[
+    str,
+    Field(
+        description=(
+            "A config name from list_configs, such as 'nacha'. "
+            "A name, not a file path."
+        )
+    ),
+]
+MaxGroups = Annotated[
+    int,
+    Field(
+        ge=1,
+        le=MAX_GROUPS_LIMIT,
+        description=(
+            f"Most duplicate groups to return per rule (1-{MAX_GROUPS_LIMIT}). "
+            "Counts and totals are always complete; `truncated` says when "
+            "groups were left out."
+        ),
+    ),
+]
+
 server = MCPServer(
     name="echo-check",
     instructions=(
@@ -68,10 +101,14 @@ server = MCPServer(
 class ConfigInfo(BaseModel):
     """One config the server can use."""
 
-    config_name: str
-    layout_name: str | None
-    description: str | None
-    problem: str | None = None
+    config_name: str = Field(description="Pass this as config_name to the other tools.")
+    layout_name: str | None = Field(description="The layout's name from inside the config.")
+    description: str | None = Field(description="What the config is for, if it says.")
+    problem: str | None = Field(
+        default=None,
+        description="Set when the config file is broken: what's wrong with it. "
+        "A config with a problem can't be used until it's fixed.",
+    )
 
 
 class CappedRule(BaseModel):
@@ -248,7 +285,13 @@ def cap_result(result: CheckResult, max_groups: int) -> CappedResult:
 
 @server.tool()
 def list_configs() -> list[ConfigInfo]:
-    """List the layout configs this server can check files with."""
+    """List the layout configs this server can check files with.
+
+    Call this first: every other tool needs a config_name from this list.
+    Each entry has the config_name, the layout name and a description. If a
+    config file is broken, its entry has `problem` set to what's wrong, so
+    this also checks that the configs are valid. Read-only; takes no input.
+    """
     infos = []
     for name in list_config_names():
         try:
@@ -265,19 +308,24 @@ def list_configs() -> list[ConfigInfo]:
 
 
 @server.tool()
-def describe_layout(config_name: str) -> LayoutConfig:
-    """Show a config's record layout, filter and duplicate rules.
+def describe_layout(config_name: ConfigName) -> LayoutConfig:
+    """Show how a config reads a file and what it counts as a duplicate.
 
-    Positions are 1-based. Fields marked sensitive are masked in results.
+    Use this before checking a file, or to explain results: it tells you
+    which fields the rules compare. Returns the record length; each field's
+    name, 1-based start position, length, normalization and whether it's
+    sensitive (sensitive fields are masked in every result); the filter that
+    picks which lines are checked; the duplicate rules and their key fields;
+    and the batch header layout, if any. Read-only; doesn't open any data file.
     """
     return load_named_config(config_name)
 
 
 @server.tool()
 def check_duplicates(
-    file_path: str,
-    config_name: str,
-    max_groups: Annotated[int, Field(ge=1, le=MAX_GROUPS_LIMIT)] = DEFAULT_MAX_GROUPS,
+    file_path: FilePath,
+    config_name: ConfigName,
+    max_groups: MaxGroups = DEFAULT_MAX_GROUPS,
 ) -> CappedResult:
     """Find duplicate records in a fixed-width file and return structured results.
 
@@ -294,7 +342,7 @@ def check_duplicates(
 
 
 @server.tool()
-def check_and_summarize(file_path: str, config_name: str) -> SummaryResult:
+def check_and_summarize(file_path: FilePath, config_name: ConfigName) -> SummaryResult:
     """Run a fresh duplicate check on a file and return a short written summary.
 
     Use this when the user wants an overview (what happened, likely cause,
@@ -316,7 +364,7 @@ def check_and_summarize(file_path: str, config_name: str) -> SummaryResult:
 
 
 @server.tool()
-def export_duplicates_csv(file_path: str, config_name: str) -> ExportResult:
+def export_duplicates_csv(file_path: FilePath, config_name: ConfigName) -> ExportResult:
     """Check a file for duplicates and save the groups as a CSV spreadsheet.
 
     Only use this when the user asks for a file or spreadsheet. It is the one
