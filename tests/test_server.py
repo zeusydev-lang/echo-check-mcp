@@ -314,3 +314,32 @@ async def test_export_takes_no_path_argument() -> None:
 
     [tool] = [tool for tool in tools.tools if tool.name == "export_duplicates_csv"]
     assert set(tool.input_schema["properties"]) == {"file_path", "config_name"}
+
+
+# ---------- tool descriptions (what the assistant reads in tools/list) ----------
+
+
+@pytest.mark.anyio
+async def test_every_tool_and_parameter_is_described() -> None:
+    """A new tool or parameter without a description fails here."""
+    async with Client(server) as client:
+        tools = await client.list_tools()
+
+    missing = []
+    for tool in tools.tools:
+        if not (tool.description or "").strip():
+            missing.append(tool.name)
+        for name, schema in tool.input_schema.get("properties", {}).items():
+            if not schema.get("description", "").strip():
+                missing.append(f"{tool.name}.{name}")
+    assert missing == []
+
+
+@pytest.mark.anyio
+async def test_list_configs_output_fields_are_described() -> None:
+    async with Client(server) as client:
+        tools = await client.list_tools()
+
+    [tool] = [tool for tool in tools.tools if tool.name == "list_configs"]
+    info = tool.output_schema["$defs"]["ConfigInfo"]["properties"]
+    assert all(field.get("description") for field in info.values())
