@@ -3,11 +3,13 @@
 Usage:
   uv run dupcheck data/sample.ach --config configs/nacha.yaml
   uv run dupcheck data/sample.ach --config configs/nacha.yaml --out results.json
+  uv run dupcheck data/sample.ach --config configs/nacha.yaml --out results.csv
 
   uv run dupcheck data/sample.ach --config configs/nacha.yaml --summary
 
 Without --out, the JSON result goes to stdout. With --out, it goes to the
-file and a short summary goes to stdout.
+file and a short summary goes to stdout. An --out name ending in .csv writes
+CSV instead (one row per duplicate line, still masked); anything else is JSON.
 
 --summary asks Claude for a short written summary (needs ANTHROPIC_API_KEY).
 Claude only sees counts and masked samples.
@@ -26,7 +28,7 @@ from typing import Any
 
 import anthropic
 
-from echo_check import summary
+from echo_check import export, summary
 from echo_check.config import ConfigError, load_config
 from echo_check.engine import CheckResult, check_file
 
@@ -43,7 +45,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("file", type=Path, help="the fixed-width file to check")
     parser.add_argument("--config", type=Path, required=True, help="the YAML layout config")
-    parser.add_argument("--out", type=Path, help="write the JSON result to this file")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        help="write the result to this file (.csv for CSV, anything else for JSON)",
+    )
     parser.add_argument(
         "--unmasked",
         action="store_true",
@@ -84,11 +90,14 @@ def main(argv: list[str] | None = None) -> int:
         if summary_output is not None:
             output["summary"] = summary_output
 
-    text = json.dumps(output, indent=2)
     if args.out is None:
-        print(text)
+        print(json.dumps(output, indent=2))
     else:
-        args.out.write_text(text + "\n", encoding="utf-8")
+        if args.out.suffix.lower() == ".csv":
+            with args.out.open("w", newline="", encoding="utf-8") as stream:
+                export.write_csv(result, stream)
+        else:
+            args.out.write_text(json.dumps(output, indent=2) + "\n", encoding="utf-8")
         print(summary_text(result))
         if "summary" in output:
             print(f"Summary: {output['summary']['summary']['headline']}")
