@@ -243,14 +243,14 @@ def test_cli_other_failure_exits_1(
 
 
 @pytest.mark.anyio
-async def test_mcp_summarize_results(
+async def test_mcp_check_and_summarize(
     fake_client: FakeClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(ALLOWED_DIRS_VAR, str(DATA_DIR))
     arguments = {"file_path": str(SAMPLE), "config_name": "nacha"}
 
     async with Client(server) as client:
-        result = await client.call_tool("summarize_results", arguments)
+        result = await client.call_tool("check_and_summarize", arguments)
 
     assert not result.is_error
     assert result.structured_content["summary"]["affected_batches"] == ["3", "4"]
@@ -264,7 +264,7 @@ async def test_mcp_summarize_needs_an_allowed_file(
     arguments = {"file_path": str(NACHA_CONFIG), "config_name": "nacha"}
 
     async with Client(server) as client:
-        result = await client.call_tool("summarize_results", arguments)
+        result = await client.call_tool("check_and_summarize", arguments)
 
     assert result.is_error
     assert fake_client.messages.requests == []  # nothing was sent to the API

@@ -3,7 +3,7 @@
 ## Goal
 
 By the end of this module, `dupcheck --summary` (and the MCP tool
-`summarize_results`) gives a short written summary: what happened, the likely
+`check_and_summarize`) gives a short written summary: what happened, the likely
 cause, which batches, and what to do next. Claude never sees full account
 numbers or names.
 
