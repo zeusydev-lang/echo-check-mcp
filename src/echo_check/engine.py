@@ -24,6 +24,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from echo_check.config import (
+    BATCH_KEY,
     LINE_KEY,
     BatchSpec,
     DuplicateRule,
@@ -191,12 +192,19 @@ def parse_record(line: str, fields: list[FieldSpec], mask: bool) -> dict[str, Va
     return record
 
 
-def build_key(rule: DuplicateRule, line: str, record: dict[str, Value]) -> tuple[Value, ...]:
-    """Collect the rule's key values for one record. `_line` means the whole line."""
+def build_key(
+    rule: DuplicateRule, line: str, record: dict[str, Value], batch_id: str = NO_BATCH
+) -> tuple[Value, ...]:
+    """Collect the rule's key values for one record.
+
+    `_line` means the whole line, and `_batch` means the record's batch id.
+    """
     values: list[Value] = []
     for name in rule.keys:
         if name == LINE_KEY:
             values.append(line)
+        elif name == BATCH_KEY:
+            values.append(batch_id)
         else:
             values.append(record[name])
     return tuple(values)
@@ -216,9 +224,11 @@ class RuleIndex:
         self.rule = rule
         self.buckets: dict[tuple[Value, ...], list] = {}
 
-    def add(self, line_number: int, line: str, record: dict[str, Value]) -> None:
+    def add(
+        self, line_number: int, line: str, record: dict[str, Value], batch_id: str = NO_BATCH
+    ) -> None:
         """Put one record into the bucket for its key."""
-        key = build_key(self.rule, line, record)
+        key = build_key(self.rule, line, record, batch_id)
         if self.rule.tolerance is None:
             entry = line_number
         else:
@@ -268,6 +278,8 @@ def display_key(
     for name, value in zip(rule.keys, key):
         if name == LINE_KEY and mask:
             shown[name] = mask_line(str(value), config.fields)
+        elif name == BATCH_KEY:
+            shown[name] = value  # the batch id names a batch, not a person
         elif name != LINE_KEY and mask and fields[name].sensitive:
             shown[name] = mask_value(value)
         else:
@@ -314,10 +326,12 @@ def check_file(path: str | Path, config: LayoutConfig, mask: bool = True) -> Che
             bad_lines.append(BadLine(line=line_number, reason=str(error)))
             continue
         records_checked += 1
+        batch_id = NO_BATCH
         if batches is not None:
             batches.count_record(line_number)
+            batch_id = batches.current_id
         for index in indexes:
-            index.add(line_number, line, record)
+            index.add(line_number, line, record, batch_id)
 
     rules = [build_rule_result(index, config, mask) for index in indexes]
     stats = build_stats(rules, records_skipped, len(bad_lines), time.perf_counter() - started)
@@ -356,6 +370,13 @@ class BatchTracker:
             raw_id = line[self.spec.id_start - 1 : self.spec.id_end]
             self.header_lines.append(line_number)
             self.batch_ids.append(clean_batch_id(raw_id))
+
+    @property
+    def current_id(self) -> str:
+        """The id of the batch we are in now (the last header seen so far)."""
+        if not self.batch_ids:
+            return NO_BATCH
+        return self.batch_ids[-1]
 
     def count_record(self, line_number: int) -> None:
         """Count one checked record in its batch."""

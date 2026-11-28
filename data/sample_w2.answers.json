@@ -1,0 +1,57 @@
+{
+  "seed": 42,
+  "record_length": 512,
+  "total_lines": 37,
+  "employers": 3,
+  "employer_eins": [
+    "134614226",
+    "239149732",
+    "140499914"
+  ],
+  "wage_records": 29,
+  "planted_count": 4,
+  "planted": [
+    {
+      "type": "exact_line",
+      "rule": "identical RW record",
+      "original_line": 4,
+      "duplicate_lines": [
+        8
+      ]
+    },
+    {
+      "type": "same_w2",
+      "rule": "same ssn + wages + federal_tax_withheld",
+      "original_line": 31,
+      "duplicate_lines": [
+        33
+      ]
+    },
+    {
+      "type": "same_ssn",
+      "rule": "same ssn twice under one employer",
+      "original_line": 30,
+      "duplicate_lines": [
+        34
+      ]
+    },
+    {
+      "type": "near_wages",
+      "rule": "same ssn + last_name, wages differ by 85 cents",
+      "original_line": 6,
+      "duplicate_lines": [
+        10
+      ]
+    }
+  ],
+  "not_duplicates": [
+    {
+      "type": "cross_employer_ssn",
+      "rule": "same SSN under two employers: legitimate, not flagged",
+      "lines": [
+        13,
+        35
+      ]
+    }
+  ]
+}

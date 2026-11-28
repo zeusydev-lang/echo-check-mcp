@@ -3,3 +3,4 @@
 
 # Fixed-width data: line endings are part of the format. Never convert them.
 *.ach -text
+*.efw2 -text

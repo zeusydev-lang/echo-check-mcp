@@ -54,7 +54,7 @@ FilePath = Annotated[
     str,
     Field(
         description=(
-            "Full path to the fixed-width file to check, such as an .ach file. "
+            "Full path to the fixed-width file to check, such as an .ach or .efw2 file. "
             f"It must be inside one of the folders in {ALLOWED_DIRS_VAR}."
         )
     ),
@@ -63,7 +63,7 @@ ConfigName = Annotated[
     str,
     Field(
         description=(
-            "A config name from list_configs, such as 'nacha'. "
+            "A config name from list_configs, such as 'nacha' or 'efw2_w2'. "
             "A name, not a file path."
         )
     ),
@@ -84,7 +84,8 @@ MaxGroups = Annotated[
 server = MCPServer(
     name="echo-check",
     instructions=(
-        "Finds duplicate records in fixed-width files such as NACHA (ACH) files. "
+        "Finds duplicate records in fixed-width files such as NACHA (ACH) payment "
+        "files and SSA EFW2 (Form W-2) wage files. "
         "Call list_configs to see the layouts, describe_layout to see fields and "
         "rules, then check_duplicates on a file for line-level groups, or "
         "check_and_summarize for a short written overview (not both). "

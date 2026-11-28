@@ -72,10 +72,26 @@ duplicate_rules:
 | --- | --- |
 | `normalize` | `none` (default), `strip` (trim spaces) or `int` (a whole number). |
 | `sensitive` | Masked in every result, for example `****1409`. |
-| `keys` | Records with equal values for all keys are duplicates. `_line` is the whole raw line. |
+| `keys` | Records with equal values for all keys are duplicates. `_line` is the whole raw line; `_batch` is the record's batch id (needs `batch`). |
 | `tolerance` | Group by `keys`, then match amounts that differ by more than 0 and at most `max_diff`. |
 | `filter` | Skip lines that don't match, such as headers. |
 | `batch` | Where batch headers are, so results can say which batches are involved. |
+
+### EFW2 (Form W-2) wage files
+
+[`configs/efw2_w2.yaml`](configs/efw2_w2.yaml) checks SSA EFW2 files
+([Publication 42-007](https://www.ssa.gov/employer/efw/26efw2.pdf)): 512-byte
+records, RW employee wage records only, and each RE employer record starts a
+batch named by its EIN. SSNs and names are sensitive. The `same_ssn` rule keys
+on `[_batch, ssn]`, so one person working for two employers in the same file is
+not flagged; the same SSN twice under one employer is.
+
+```powershell
+uv run python generator/generate_efw2.py --out data/sample_w2 --seed 42
+uv run dupcheck data/sample_w2.efw2 --config configs/efw2_w2.yaml
+```
+
+The generator uses SSNs from the 900-999 range, which SSA never issues.
 
 Mistakes are reported all at once, in plain sentences, for example
 `fields 'account' (13-29) and 'amount' (29-38) overlap`. The details are in

@@ -389,3 +389,55 @@ def test_batch_header_prefix_must_not_be_empty() -> None:
     data = minimal_config()
     data["batch"] = {"header_starts_with": "", "id_start": 1, "id_length": 2}
     assert "header_starts_with must not be empty" in problems_for(data)
+
+
+# ---------- EFW2 config and the _batch key ----------
+
+EFW2_CONFIG = PROJECT_ROOT / "configs" / "efw2_w2.yaml"
+
+
+def test_efw2_config_loads() -> None:
+    """The shipped EFW2 config is valid: 512-byte RW records, RE batches by EIN."""
+    config = load_config(EFW2_CONFIG)
+
+    assert config.name == "efw2_w2"
+    assert config.record_length == 512
+    assert config.filter is not None and config.filter.equals == "RW"
+    assert config.batch is not None
+    assert (config.batch.header_starts_with, config.batch.id_start, config.batch.id_length) == ("RE", 8, 9)
+    assert [rule.name for rule in config.duplicate_rules] == [
+        "exact_line", "same_w2", "same_ssn", "near_wages",
+    ]
+    sensitive = [spec.name for spec in config.fields if spec.sensitive]
+    assert sensitive == ["ssn", "first_name", "last_name"]
+
+
+def test_efw2_same_ssn_is_per_employer() -> None:
+    """same_ssn keys on the batch (the employer's EIN), not just the SSN."""
+    rules = {rule.name: rule for rule in load_config(EFW2_CONFIG).duplicate_rules}
+    assert rules["same_ssn"].keys == ["_batch", "ssn"]
+
+
+def test_batch_key_with_batch_section() -> None:
+    data = minimal_config()
+    data["batch"] = {"header_starts_with": "5", "id_start": 2, "id_length": 4}
+    data["duplicate_rules"].append({"name": "per_batch", "keys": ["_batch", "account"]})
+
+    config = parse_config(data)
+    assert config.duplicate_rules[-1].keys == ["_batch", "account"]
+
+
+def test_batch_key_needs_batch_section() -> None:
+    data = minimal_config()
+    data["duplicate_rules"].append({"name": "per_batch", "keys": ["_batch", "account"]})
+
+    problems = problems_for(data)
+    assert "rule 'per_batch' uses _batch, but the config has no batch section" in problems
+    assert "unknown field '_batch'" not in problems
+
+
+def test_field_named_batch_is_reserved() -> None:
+    data = minimal_config()
+    data["fields"][3]["name"] = "_batch"
+
+    assert "names starting with '_' are reserved" in problems_for(data)

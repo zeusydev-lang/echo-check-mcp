@@ -17,6 +17,8 @@ results*.json
 data/*
 !data/sample.ach
 !data/sample.answers.json
+!data/sample_w2.efw2
+!data/sample_w2.answers.json
 
 # CSV exports from the MCP server (ECHO_CHECK_OUTPUT_DIR)
 exports/

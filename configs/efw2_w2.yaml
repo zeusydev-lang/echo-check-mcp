@@ -1,0 +1,117 @@
+# SSA EFW2 - Form W-2 electronic wage file, RW (Employee Wage) records
+# Source: SSA Publication 42-007, EFW2 Tax Year 2026
+#   https://www.ssa.gov/employer/efw/26efw2.pdf
+#
+# Every record is 512 bytes. The record type is in positions 1-2.
+# Basic record sequence in one file:
+#   RA submitter, RE employer, RW employee wage, RO optional wage,
+#   RS optional state, RT total, RU optional total, RF final.
+# Several RE/RW groups can appear in one file (one per employer EIN).
+# Money fields are whole cents, right-justified, zero-filled (no decimal point).
+#
+# Use synthetic data only. Real W-2 files hold SSNs and wages.
+
+name: efw2_w2
+description: >-
+  SSA EFW2 Form W-2 wage file, RW employee wage records.
+  512-byte fixed width; RE employer records act as batch headers (EIN).
+record_length: 512
+
+fields:
+  - name: record_type
+    start: 1
+    length: 2
+    normalize: none
+    sensitive: false
+    description: Record identifier. RW means employee wage record.
+
+  - name: ssn
+    start: 3
+    length: 9
+    normalize: strip
+    sensitive: true
+    description: Employee Social Security number.
+
+  - name: first_name
+    start: 12
+    length: 15
+    normalize: strip
+    sensitive: true
+    description: Employee first name.
+
+  - name: last_name
+    start: 42
+    length: 20
+    normalize: strip
+    sensitive: true
+    description: Employee last name.
+
+  - name: wages
+    start: 188
+    length: 11
+    normalize: int
+    sensitive: false
+    description: Box 1 - wages, tips and other compensation, in cents.
+
+  - name: federal_tax_withheld
+    start: 199
+    length: 11
+    normalize: int
+    sensitive: false
+    description: Box 2 - federal income tax withheld, in cents.
+
+  - name: social_security_wages
+    start: 210
+    length: 11
+    normalize: int
+    sensitive: false
+    description: Box 3 - Social Security wages, in cents.
+
+  - name: medicare_wages
+    start: 232
+    length: 11
+    normalize: int
+    sensitive: false
+    description: Box 5 - Medicare wages and tips, in cents.
+
+# Only RW lines are checked; RA, RE, RO, RS, RT, RU and RF are skipped.
+filter:
+  field: record_type
+  equals: "RW"
+
+duplicate_rules:
+  - name: exact_line
+    keys: [_line]
+    tolerance: null
+    description: The exact same W-2 record appears more than once.
+
+  - name: same_w2
+    keys: [ssn, wages, federal_tax_withheld]
+    tolerance: null
+    description: >-
+      Same employee with the same wages and withholding, for example an
+      employer block that was exported or uploaded twice.
+
+  - name: same_ssn
+    keys: [_batch, ssn]
+    tolerance: null
+    description: >-
+      Same SSN twice under one employer (EIN). The _batch key keeps employers
+      apart, so one person working for two employers in a multi-employer file
+      is not flagged.
+
+  - name: near_wages
+    keys: [ssn, last_name]
+    tolerance:
+      field: wages
+      max_diff: 500
+    description: >-
+      Same employee, Box 1 wages differ by at most $5.00, for example a
+      corrected record added without removing the original.
+
+# Each RE (employer) record starts a new batch. The batch id is the employer EIN,
+# so every duplicate is reported with the employer it belongs to.
+batch:
+  header_starts_with: "RE"
+  id_start: 8
+  id_length: 9

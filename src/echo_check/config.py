@@ -26,6 +26,10 @@ from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 # A rule key that means "the whole raw line" instead of one field.
 LINE_KEY = "_line"
 
+# A rule key that means "the batch this record is in" (its batch header's id).
+# Only allowed when the config has a `batch` section.
+BATCH_KEY = "_batch"
+
 # Field names starting with this are reserved for special keys like _line.
 RESERVED_PREFIX = "_"
 
@@ -143,7 +147,7 @@ def find_problems(config: LayoutConfig) -> list[str]:
     problems += check_field_names(config.fields)
     problems += check_field_bounds(config.fields, config.record_length)
     problems += check_overlaps(config.fields)
-    problems += check_rules(config.duplicate_rules, fields)
+    problems += check_rules(config.duplicate_rules, fields, config.batch is not None)
     if config.filter is not None:
         problems += check_filter(config.filter, fields)
     if config.batch is not None:
@@ -214,7 +218,9 @@ def check_overlaps(fields: list[FieldSpec]) -> list[str]:
     return problems
 
 
-def check_rules(rules: list[DuplicateRule], fields: dict[str, FieldSpec]) -> list[str]:
+def check_rules(
+    rules: list[DuplicateRule], fields: dict[str, FieldSpec], has_batch: bool
+) -> list[str]:
     """Check every duplicate rule against the known fields."""
     if not rules:
         return ["config has no duplicate_rules"]
@@ -223,21 +229,31 @@ def check_rules(rules: list[DuplicateRule], fields: dict[str, FieldSpec]) -> lis
     for name in find_repeats(names):
         problems.append(f"duplicate rule name '{name}'")
     for rule in rules:
-        problems += check_rule_keys(rule, fields)
+        problems += check_rule_keys(rule, fields, has_batch)
         if rule.tolerance is not None:
             problems += check_tolerance(rule, rule.tolerance, fields)
     return problems
 
 
-def check_rule_keys(rule: DuplicateRule, fields: dict[str, FieldSpec]) -> list[str]:
-    """A rule needs at least one key, no repeats, and only known fields (or _line)."""
+def check_rule_keys(
+    rule: DuplicateRule, fields: dict[str, FieldSpec], has_batch: bool
+) -> list[str]:
+    """A rule needs at least one key, no repeats, and only known fields.
+
+    Two special keys are allowed too: _line (the whole line), and _batch (the
+    record's batch id), but _batch only when the config has a `batch` section.
+    """
     if not rule.keys:
         return [f"rule '{rule.name}' has no keys"]
     problems = []
     for key in find_repeats(rule.keys):
         problems.append(f"rule '{rule.name}' lists key '{key}' more than once")
     for key in rule.keys:
-        if key != LINE_KEY and key not in fields:
+        if key == BATCH_KEY and not has_batch:
+            problems.append(
+                f"rule '{rule.name}' uses {BATCH_KEY}, but the config has no batch section"
+            )
+        elif key not in (LINE_KEY, BATCH_KEY) and key not in fields:
             problems.append(f"rule '{rule.name}' uses unknown field '{key}'")
     return problems
 
