@@ -93,11 +93,12 @@ duplicate_rules:
       employer block that was exported or uploaded twice.
 
   - name: same_ssn
-    keys: [ssn]
+    keys: [_batch, ssn]
     tolerance: null
     description: >-
-      Same SSN on more than one W-2. Wrong within one employer; can be
-      legitimate across employers in a multi-employer file (check the batch).
+      Same SSN twice under one employer (EIN). The _batch key keeps employers
+      apart, so one person working for two employers in a multi-employer file
+      is not flagged.
 
   - name: near_wages
     keys: [ssn, last_name]

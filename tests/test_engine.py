@@ -327,3 +327,55 @@ def test_lines_are_traced_to_their_batch(tmp_path: Path) -> None:
     assert result.batches.records_per_batch == {"1": 2, "2": 3}
     # A1 pair spans batches 1-2; B2 group (3 lines) also spans 1-2.
     assert result.batches.groups_by_batches["same"] == {"1-2": 2}
+
+
+# ---------- the _batch key ----------
+
+
+def batch_config() -> LayoutConfig:
+    """The tiny layout plus batch headers ("5" + 4-digit id) and a per-batch rule."""
+    data: dict[str, Any] = tiny_config().model_dump()
+    data["batch"] = {"header_starts_with": "5", "id_start": 2, "id_length": 4}
+    data["duplicate_rules"] = [
+        {"name": "same_account", "keys": ["account"]},
+        {"name": "same_account_in_batch", "keys": ["_batch", "account"]},
+    ]
+    return parse_config(data)
+
+
+def header(batch_id: int) -> str:
+    """A 20-character batch header line. The filter skips it (kind "5")."""
+    return ("5" + str(batch_id).rjust(4, "0")).ljust(20)
+
+
+def run_batch_check(tmp_path: Path, lines: list[str], mask: bool = True) -> CheckResult:
+    path = tmp_path / "batches.txt"
+    path.write_text("\n".join(lines) + "\n", encoding="ascii")
+    return check_file(path, batch_config(), mask=mask)
+
+
+def test_batch_key_keeps_batches_apart(tmp_path: Path) -> None:
+    """The same account in two batches: a plain rule groups it, a _batch rule doesn't."""
+    lines = [header(1), record("ACCT1", 100, "r1"), header(2), record("ACCT1", 200, "r2")]
+    result = run_batch_check(tmp_path, lines)
+
+    assert lines_of(result, "same_account") == [[2, 4]]
+    assert lines_of(result, "same_account_in_batch") == []
+
+
+def test_batch_key_groups_within_one_batch(tmp_path: Path) -> None:
+    lines = [header(1), record("ACCT1", 100, "r1"), record("ACCT1", 200, "r2"),
+             header(2), record("ACCT1", 300, "r3")]
+    result = run_batch_check(tmp_path, lines)
+
+    [group] = groups_of(result, "same_account_in_batch")
+    assert group.lines == [2, 3]
+    assert group.key["_batch"] == "1"  # the batch id, shown even when masked
+    assert group.key["account"] == "****CCT1"  # the sensitive field is still masked
+
+
+def test_batch_key_before_any_header(tmp_path: Path) -> None:
+    """Records before the first header share the batch "none"."""
+    lines = [record("ACCT1", 100, "r1"), record("ACCT1", 200, "r2"), header(1)]
+    [group] = groups_of(run_batch_check(tmp_path, lines), "same_account_in_batch")
+    assert group.key["_batch"] == "none"

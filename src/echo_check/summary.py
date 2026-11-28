@@ -27,8 +27,9 @@ MAX_TOKENS = 16000
 DEFAULT_SAMPLES = 3
 
 SYSTEM_PROMPT = """\
-You review duplicate-record reports for fixed-width payment files (such as
-NACHA/ACH). You get the results of a duplicate check as JSON inside <results>
+You review duplicate-record reports for fixed-width files, such as NACHA (ACH)
+payment files or SSA EFW2 (Form W-2) wage files. The config name in the results
+says which. You get the results of a duplicate check as JSON inside <results>
 tags: counts per rule, a per-batch breakdown and a few masked sample groups.
 
 How to read the batch breakdown: in groups_by_batches, "3" means a group whose
@@ -36,9 +37,10 @@ lines are all in batch 3, and "3-4" means a group with lines in batch 3 and
 batch 4. Many groups linking the same two batches usually means a whole batch
 was sent twice.
 
-Rules overlap on purpose: an exact duplicate line also has the same trace
-number and the same payment, so exact_line, trace_number and same_payment all
-report it. Count such a line once, and say which rules caught it.
+Rules overlap on purpose: an exact duplicate line also matches the narrower
+rules (in NACHA, trace_number and same_payment; in EFW2, same_w2 and same_ssn),
+so several rules report it. Count such a line once, and say which rules caught
+it. In EFW2 files, each batch is one employer, named by its EIN.
 
 Rules:
 - Use only numbers that appear in the results. Do not invent, estimate or

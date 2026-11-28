@@ -27,6 +27,7 @@ from echo_check.server import (
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 SAMPLE = DATA_DIR / "sample.ach"
+SAMPLE_W2 = DATA_DIR / "sample_w2.efw2"
 NACHA_CONFIG = PROJECT_ROOT / "configs" / "nacha.yaml"
 
 
@@ -124,9 +125,10 @@ async def test_list_configs() -> None:
     async with Client(server) as client:
         result = await client.call_tool("list_configs", {})
 
-    [info] = result.structured_content["result"]
-    assert info["config_name"] == "nacha"
-    assert info["layout_name"] == "nacha_entry"
+    infos = {info["config_name"]: info for info in result.structured_content["result"]}
+    assert list(infos) == ["efw2_w2", "nacha"]  # sorted by name
+    assert infos["nacha"]["layout_name"] == "nacha_entry"
+    assert infos["efw2_w2"]["layout_name"] == "efw2_w2"
 
 
 @pytest.mark.anyio
@@ -138,6 +140,29 @@ async def test_describe_layout() -> None:
     assert layout["record_length"] == 94
     sensitive = [field["name"] for field in layout["fields"] if field["sensitive"]]
     assert sensitive == ["account", "individual_id", "name"]
+
+
+@pytest.mark.anyio
+async def test_describe_efw2_layout() -> None:
+    async with Client(server) as client:
+        result = await client.call_tool("describe_layout", {"config_name": "efw2_w2"})
+
+    layout = result.structured_content
+    assert layout["record_length"] == 512
+    sensitive = [field["name"] for field in layout["fields"] if field["sensitive"]]
+    assert sensitive == ["ssn", "first_name", "last_name"]
+
+
+@pytest.mark.anyio
+async def test_check_duplicates_on_efw2(allow_data_dir: None) -> None:
+    arguments = {"file_path": str(SAMPLE_W2), "config_name": "efw2_w2"}
+    async with Client(server) as client:
+        result = await client.call_tool("check_duplicates", arguments)
+
+    assert not result.is_error
+    rules = {rule["name"]: rule for rule in result.structured_content["rules"]}
+    assert list(rules) == ["exact_line", "same_w2", "same_ssn", "near_wages"]
+    assert all(rule["total_groups"] > 0 for rule in rules.values())
 
 
 @pytest.mark.anyio

@@ -45,3 +45,22 @@ def test_every_record_is_94_characters(tmp_path: Path) -> None:
     lines = (tmp_path / "other.ach").read_text(encoding="ascii").splitlines()
     for number, line in enumerate(lines, start=1):
         assert len(line) == 94, f"line {number} is {len(line)} characters"
+
+
+# ---------- EFW2 (Form W-2) generator ----------
+
+EFW2_GENERATOR = PROJECT_ROOT / "generator" / "generate_efw2.py"
+
+
+def test_efw2_seed_42_matches_committed_sample(tmp_path: Path) -> None:
+    """Seed 42 recreates data/sample_w2.efw2 byte for byte (CRLF included) and its key."""
+    command = [sys.executable, str(EFW2_GENERATOR), "--out", str(tmp_path / "sample_w2"), "--seed", "42"]
+    subprocess.run(command, check=True, capture_output=True)
+
+    fresh = (tmp_path / "sample_w2.efw2").read_bytes()
+    committed = (SAMPLE_DIR / "sample_w2.efw2").read_bytes()
+    assert fresh == committed, "sample_w2.efw2 changed. Did the generator change?"
+
+    fresh_key = json.loads((tmp_path / "sample_w2.answers.json").read_text(encoding="utf-8"))
+    committed_key = json.loads((SAMPLE_DIR / "sample_w2.answers.json").read_text(encoding="utf-8"))
+    assert fresh_key == committed_key, "sample_w2.answers.json changed. Did the generator change?"
