@@ -34,6 +34,7 @@ BATCH_KEY = "_batch"
 RESERVED_PREFIX = "_"
 
 Normalize = Literal["none", "strip", "int"]
+BatchIdType = Literal["number", "text"]
 
 
 class ConfigError(Exception):
@@ -104,6 +105,7 @@ class BatchSpec(StrictModel):
     header_starts_with: str
     id_start: int
     id_length: int
+    id_type: BatchIdType = "number"
 
     @property
     def id_end(self) -> int:

@@ -19,6 +19,11 @@ a new format is just a new YAML file.
 2. `filter`: which records to check. In NACHA, only lines starting with `6`.
 3. `duplicate_rules`: which fields must match for two records to be duplicates.
 
+An optional `batch` section identifies the group each record belongs to.
+For NACHA, the default `id_type: number` reads `0000003` as batch `3`.
+For EFW2, the employer EIN is a label. Set `id_type: text` to keep
+`041234567` intact. Both settings trim spaces around the id.
+
 **Positions are 1-based.** `start: 1` is the first character, the same as in
 the NACHA spec. Python counts from 0, so the engine converts the positions later. The config
 stays readable next to the spec.

@@ -188,8 +188,10 @@ class Generator:
 
     def new_employer(self, number):
         r = self.rng
+        # Include one leading-zero EIN in every sample.
+        prefix = r.randint(1, 6) if number == 1 else r.randint(10, 99)
         return {
-            "ein": self.unique(self.used_eins, lambda: f"{r.randint(10, 99)}{r.randint(0, 9_999_999):07d}"),
+            "ein": self.unique(self.used_eins, lambda: f"{prefix:02d}{r.randint(0, 9_999_999):07d}"),
             "name": EMPLOYER_NAMES[(number - 1) % len(EMPLOYER_NAMES)],
             "street": f"{r.randint(1, 9999)} {r.choice(STREETS)}",
             "city": r.choice(CITIES),

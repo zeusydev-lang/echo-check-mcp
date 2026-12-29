@@ -16,6 +16,7 @@ from echo_check.config import LayoutConfig, load_config, parse_config
 from echo_check.engine import (
     CheckResult,
     Group,
+    batch_sort_key,
     check_file,
     clean_batch_id,
     find_near_pairs,
@@ -305,6 +306,13 @@ def test_resent_batch_shows_as_a_batch_link() -> None:
 @pytest.mark.parametrize(("raw", "expected"), [("0000003", "3"), ("  12", "12"), ("B-7 ", "B-7")])
 def test_clean_batch_id(raw: str, expected: str) -> None:
     assert clean_batch_id(raw) == expected
+
+
+def test_text_batch_ids_keep_their_digits_and_sort_numerically() -> None:
+    assert clean_batch_id(" 041234567 ", "text") == "041234567"
+    assert clean_batch_id("000", "text") == "000"
+    ids = ["041234567", "B", "9", "04", "004"]
+    assert sorted(ids, key=batch_sort_key) == ["004", "04", "9", "041234567", "B"]
 
 
 def test_lines_are_traced_to_their_batch(tmp_path: Path) -> None:

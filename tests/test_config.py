@@ -372,7 +372,16 @@ def test_error_names_the_file(tmp_path: Path) -> None:
 def test_nacha_has_a_batch_section() -> None:
     batch = load_config(NACHA_CONFIG).batch
     assert batch is not None
+    assert batch.id_type == "number"
     assert (batch.header_starts_with, batch.id_start, batch.id_end) == ("5", 88, 94)
+
+
+def test_batch_id_type_must_be_number_or_text() -> None:
+    data = minimal_config()
+    data["batch"] = {"header_starts_with": "5", "id_start": 2, "id_length": 7, "id_type": "int"}
+    problem = problems_for(data)
+    assert "batch.id_type" in problem
+    assert "number" in problem and "text" in problem
 
 
 def test_batch_section_is_optional() -> None:
@@ -404,6 +413,7 @@ def test_efw2_config_loads() -> None:
     assert config.record_length == 512
     assert config.filter is not None and config.filter.equals == "RW"
     assert config.batch is not None
+    assert config.batch.id_type == "text"
     assert (config.batch.header_starts_with, config.batch.id_start, config.batch.id_length) == ("RE", 8, 9)
     assert [rule.name for rule in config.duplicate_rules] == [
         "exact_line", "same_w2", "same_ssn", "near_wages",

@@ -115,3 +115,4 @@ batch:
   header_starts_with: "RE"
   id_start: 8
   id_length: 9
+  id_type: text
