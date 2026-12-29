@@ -26,6 +26,7 @@ from pydantic import BaseModel
 from echo_check.config import (
     BATCH_KEY,
     LINE_KEY,
+    BatchIdType,
     BatchSpec,
     DuplicateRule,
     FieldSpec,
@@ -369,7 +370,7 @@ class BatchTracker:
         if line.startswith(self.spec.header_starts_with):
             raw_id = line[self.spec.id_start - 1 : self.spec.id_end]
             self.header_lines.append(line_number)
-            self.batch_ids.append(clean_batch_id(raw_id))
+            self.batch_ids.append(clean_batch_id(raw_id, self.spec.id_type))
 
     @property
     def current_id(self) -> str:
@@ -408,10 +409,10 @@ class BatchTracker:
         return "-".join(sorted(batch_ids, key=batch_sort_key))
 
 
-def clean_batch_id(raw_id: str) -> str:
-    """Turn "0000003" into "3". Ids that aren't numbers are only stripped."""
+def clean_batch_id(raw_id: str, id_type: BatchIdType = "number") -> str:
+    """Trim an id and remove leading zeros only for numeric batch numbers."""
     text = raw_id.strip()
-    if text.isdigit():
+    if id_type == "number" and text.isdigit():
         return str(int(text))
     return text
 
@@ -419,7 +420,8 @@ def clean_batch_id(raw_id: str) -> str:
 def batch_sort_key(batch_id: str) -> tuple[int, int, str]:
     """Sort numeric batch ids as numbers (2 before 10), and others after them."""
     if batch_id.isdigit():
-        return (0, int(batch_id), "")
+        # Text ids such as "04" and "4" are distinct even when their values tie.
+        return (0, int(batch_id), batch_id)
     return (1, 0, batch_id)
 
 

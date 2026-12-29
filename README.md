@@ -76,6 +76,7 @@ duplicate_rules:
 | `tolerance` | Group by `keys`, then match amounts that differ by more than 0 and at most `max_diff`. |
 | `filter` | Skip lines that don't match, such as headers. |
 | `batch` | Where batch headers are, so results can say which batches are involved. |
+| `batch.id_type` | `number` (default) turns `0000003` into `3`. Use `text` for identifiers such as an employer EIN to keep leading zeros. Both trim surrounding spaces. |
 
 ### EFW2 (Form W-2) wage files
 

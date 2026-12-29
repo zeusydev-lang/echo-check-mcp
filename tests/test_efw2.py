@@ -142,10 +142,30 @@ def test_clean_file_has_no_duplicates(tmp_path: Path) -> None:
 def test_batches_are_employers(sample: tuple[Path, dict[str, Any]]) -> None:
     """The breakdown has one batch per employer EIN, holding every wage record."""
     path, key = sample
+    assert any(ein.startswith("0") for ein in key["employer_eins"])
     result = check(path)
     assert result.batches is not None
     assert set(result.batches.records_per_batch) == set(key["employer_eins"])
     assert sum(result.batches.records_per_batch.values()) == key["wage_records"]
+
+
+def test_leading_zero_ein_is_preserved_in_counts_and_group_keys(
+    sample: tuple[Path, dict[str, Any]], tmp_path: Path,
+) -> None:
+    path, _ = sample
+    lines = path.read_text(encoding="ascii").splitlines()
+    header = next(line for line in lines if line.startswith("RE"))
+    wage = next(line for line in lines if line.startswith("RW"))
+    header = header[:7] + "041234567" + header[16:]
+    example = tmp_path / "leading-zero.efw2"
+    example.write_bytes(f"{header}\r\n{wage}\r\n{wage}\r\n".encode("ascii"))
+
+    result = check(example)
+    assert result.batches is not None
+    assert result.batches.records_per_batch == {"041234567": 2}
+    assert result.batches.groups_by_batches["same_ssn"] == {"041234567": 1}
+    [rule] = [rule for rule in result.rules if rule.name == "same_ssn"]
+    assert rule.groups[0].key["_batch"] == "041234567"
 
 
 # ---------- privacy ----------
